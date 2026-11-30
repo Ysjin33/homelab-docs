@@ -2,6 +2,9 @@
 
 | Date | Change |
 |---|---|
+| 30-11-2026 | Updated the honeypot page, README and Proxmox page for Session 4: steps, results, snapshots and four new problems |
+| 30-11-2026 | Ran nmap, hydra and a fake-shell session from Kali and read the evidence with jq. Cowrie logs the real source address (10.10.10.20); hydra's six failures arrived within about a second; nmap leaves a connection with no client-version event. Problems met: nmap needs -n on a network with no DNS, a shortened docker cp path, and a console typo that broke a jq command |
+| 30-11-2026 | Installed Kali (VM 102), moved it to vmbr1 only with a static address and no gateway, and proved isolation (the honeypot answers, a home-LAN address does not). Took snapshots clean-isolated (Kali) and pre-attack-tests (VM 101). Problem met: ssh said "Network is unreachable" until the interface had an address |
 | 26-11-2026 | Created VM 102 (kali) for the honeypot lab. My first ISO was the arm64 build and would not boot on the Intel host, so I replaced it with the amd64 installer. Install not finished yet |
 | 26-11-2026 | Tested a rejected login and fake-shell commands against Cowrie from the VM, copied the log out and confirmed the field names. Event types now seen include cowrie.login.failed and cowrie.command.input. Timestamps are in UTC |
 | 25-11-2026 | Rewrote the honeypot page so it can be followed from scratch: added a status box, design diagram, the Cowrie steps, the login rules, a larger problems table, next steps, safety rules and a glossary. Filled in the README network diagram |

@@ -43,7 +43,7 @@ I run Proxmox VE as a home hypervisor so I can build and break virtual machines 
 | Bridge address | 192.168.0.50/24 |
 | Gateway | 192.168.0.1 |
 | VLANs | None |
-| Isolated bridge | vmbr1 (no bridge port, no host IP), created 20-11-2026 for the honeypot lab |
+| Isolated bridge | vmbr1 (no bridge port, no host IP), created 20-11-2026 for the honeypot lab; carries the trap NIC of VM 101 and VM 102 (kali) |
 
 
 ## 6. Storage
@@ -60,7 +60,7 @@ I run Proxmox VE as a home hypervisor so I can build and break virtual machines 
 |---|---|---|---|---|---|
 | 100 | DC01 | Windows Server | AD DS + DNS (lab.local) | ... | [02-ad-dc01.md](02-ad-dc01.md) |
 | 101 | honeypot | Ubuntu Server 24.04.3 LTS | Honeypot lab (Cowrie + Python honeypots) | DHCP (admin NIC) | [03-honeypot.md](03-honeypot.md) |
-| 102 | kali | Kali Linux (amd64) | Attacker VM for the honeypot lab (install in progress) | 10.10.10.20 on vmbr1 once installed | [03-honeypot.md](03-honeypot.md) |
+| 102 | kali | Kali Linux (amd64) | Attacker VM for the honeypot lab (isolated on vmbr1, no gateway) | 10.10.10.20 on vmbr1 (static) | [03-honeypot.md](03-honeypot.md) |
 
 ## 8. Snapshots and backups
 
@@ -70,6 +70,8 @@ I run Proxmox VE as a home hypervisor so I can build and break virtual machines 
 | 100 DC01 | pre-honeypot-lab | 20-11-2026 | Before starting the honeypot lab (no RAM) |
 | 101 honeypot | clean-base | 20-11-2026 | Hardened base: updated, firewall on, SSH on 22222, Docker installed, trap NIC added (no RAM) |
 | 101 honeypot | cowrie-running | 25-11-2026 | Cowrie honeypot running in Docker on the trap NIC and logging |
+| 101 honeypot | pre-attack-tests | 30-11-2026 | Before the first attacks from Kali, Cowrie running (no RAM) |
+| 102 kali | clean-isolated | 30-11-2026 | Kali installed and updated, moved to vmbr1 only with a static address (no RAM) |
 
 No scheduled backups yet.
 
@@ -82,3 +84,4 @@ No scheduled backups yet.
 | 20-11-2026 | Recorded VM 101 snapshot clean-base |
 | 25-11-2026 | Recorded VM 101 snapshot cowrie-running |
 | 26-11-2026 | Added VM 102 (kali) to the VM table |
+| 30-11-2026 | Recorded snapshots pre-attack-tests (VM 101) and clean-isolated (VM 102); updated the VM 102 row and the vmbr1 row |
