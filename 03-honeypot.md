@@ -1,6 +1,6 @@
 # Honeypot Lab
 
-> **Status (30-11-2026): Week 1 of 3, Sessions 1 to 4 done.** The isolated network, the honeypot VM and Cowrie are built, the Kali attacker VM is installed and isolated, and I've run my first port scan, password-guessing run and fake-shell session against the honeypot and read the evidence back from the log. Still to do: finish the Week 1 write-up, my own Python honeypot, a detection rule and the final report. See [section 8](#8-where-this-project-stands-and-whats-next).
+> **Status (01-12-2026): Week 1 of 3, Sessions 1 to 5 done except copying the log to my own computer.** The isolated network, the honeypot VM and Cowrie are built, the Kali attacker VM is installed and isolated, and I've run my first port scan, password-guessing run and fake-shell session against the honeypot and read the evidence back from the log. Still to do: copy the log folder to my own computer, my own Python honeypot, a detection rule and the final report. See [section 8](#8-where-this-project-stands-and-whats-next).
 
 ## 1. Goal
 
@@ -106,6 +106,12 @@ sudo chown "$USER": ~/cowrie.json
 jq -r '[.timestamp, .eventid, .src_ip, .username, .password, .input] | map(. // "") | join("  ")' ~/cowrie.json
 ```
     Copy the log out **before** ever removing the container: a new container starts with a new, empty log volume.
+    Cowrie also starts a new `cowrie.json` every day (at midnight UTC) and renames the old one `cowrie.json.YYYY-MM-DD`, so one file holds only one day. To get everything, copy the whole folder and read all the files at once:
+```bash
+sudo docker cp cowrie:/cowrie/cowrie-git/var/log/cowrie ~/cowrie-logs
+sudo chown -R "$USER": ~/cowrie-logs
+cat ~/cowrie-logs/cowrie.json* | jq -r 'select(.eventid=="cowrie.session.connect") | .src_ip' | sort | uniq -c
+```
 12. **First test, from the VM itself.** `ssh -p 22 root@10.10.10.10` (the `-p 22` is needed, see problem 11 in section 7), a made-up password, then `exit`. Result and log contents are in section 5.
 13. **Snapshot:** took `cowrie-running` of VM 101.
 
@@ -192,6 +198,7 @@ ssh-keyscan -p 22222 10.10.10.10 2>/dev/null | ssh-keygen -lf -
 The one `cowrie.login.failed` is `root` with `123456`, as predicted. Each line is JSON with `eventid`, `session`, `protocol`, `src_ip`, `src_port`, `dst_ip`, `dst_port`, `timestamp` and `message`, plus `username` and `password` on login events. Things worth knowing:
 
 - `timestamp` is in UTC (it ends in `Z`), so convert it to local time when making charts.
+- The date in a rotated file's name is the UTC date too, which can be a day behind the date in Melbourne (UTC+11).
 - `dst_ip` and `dst_port` show the container's own address and port (2222), not the trap address.
 - For the tests from the VM itself, `src_ip` is `10.10.10.10`. Docker's port forwarding keeps the real source address for connections from Kali: those are logged as `10.10.10.20` (see below).
 
@@ -213,6 +220,7 @@ Cowrie's configured fake banner is `SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u3` (fro
 What the log showed:
 
 - **Failures from Kali:** 8 `login.failed` events in total, all with `src_ip` `10.10.10.20` (`jq -r 'select(.eventid=="cowrie.login.failed") | .src_ip' ~/cowrie.json | sort | uniq -c`): two from the manual test and six from `hydra`.
+- **Connections versus attempts (01-12-2026):** across both log files there are 15 `session.connect` events, 8 from `10.10.10.20` (Kali) and 7 from `10.10.10.10` (tests run on the VM itself). One connection can carry several password attempts: `hydra` used 5 connections for its 7 tries. Count connections and login attempts separately.
 - **`hydra` timing:** it runs four guesses at once, so the failures appear in a different order from the wordlist, and guesses already in flight still log their failures after the success is found. Six failures in about one second would trip a rule like "5 failed logins from one address within 60 seconds" (Week 3), while my two manual failures, 9 seconds apart, would not.
 - **Fake shell:** every command was logged exactly as typed, including the mistyped one, which got `command not found`. `ls` in the fake home folder printed nothing.
 - **Client fingerprints:** `cowrie.client.version` records the SSH client software (`jq -r 'select(.eventid=="cowrie.client.version") | .timestamp+" "+.session+" "+(.version // .message)' ~/cowrie.json`). The manual logins show `SSH-2.0-OpenSSH_10.6p2 Debian-1` (Kali's own `ssh`), and `hydra`'s five connections show `SSH-2.0-libssh_0.12.2`, all within 0.3 seconds. **nmap's connection has no `client.version` event at all.** I had predicted it would show its own client string, but with `-sV` it only reads the banner, so it appears as one connection with no version, key-exchange or login events. A tool signature plus a burst of connections is a possible detection idea for Week 3.
@@ -250,6 +258,8 @@ What the log showed:
 | 15 | `nmap` crashed: ``Assertion `new_reqs.empty()' failed`` then `zsh: abort` | nmap tried reverse DNS lookups and the isolated network has no DNS server | Added `-n` (no DNS resolution) |
 | 16 | `docker cp` said "Could not find the file" | I typed a shortened path inside the container | Use the full path from step 11, `/cowrie/cowrie-git/var/log/cowrie/cowrie.json` |
 | 17 | `jq` printed "unexpected end of file" | A closing `]` was lost when typing the command into the Proxmox console | Use expressions without brackets (join fields with `+`), and check a failing command for missing characters first |
+| 18 | A `jq` count on `cowrie.json` showed nothing from my 25 and 26 Nov tests: the earliest event was 30-11-2026 | Cowrie starts a new `cowrie.json` every day at midnight UTC and renames the old one `cowrie.json.YYYY-MM-DD`. My `docker cp` copied only the current file; the earlier tests were in `cowrie.json.2026-11-25` | Listed the log folder on the host (`sudo sh -c 'ls -l /var/lib/docker/volumes/*/_data/log/cowrie/'`), then copied the whole folder and read `cowrie.json*` (step 11) |
+| 19 | `scp` from my Mac to the VM: `connect to host ... port 22222: Operation timed out` | The Mac was not on the home network (`ipconfig getifaddr en0` gave a public address, not a home-LAN one), so the VM's home-LAN address was out of reach. A timeout means packets are dropped, not that the VM is down | Did the `jq` work on the VM and left the copy to my Mac for when I'm home |
 
 ## 8. Where this project stands and what's next
 
@@ -262,10 +272,11 @@ What the log showed:
 - [x] Kali VM 102 installed and moved onto `vmbr1` only (10.10.10.20), snapshot `clean-isolated` (30-11-2026)
 - [x] Isolation proved (home-LAN ping fails, honeypot ping works), snapshot `pre-attack-tests`
 - [x] Source address check, `nmap` scan, `hydra` run and fake-shell session done and read back from the log (30-11-2026)
+- [x] Failed logins, commands and connections counted with `jq` across all log files; log folder copied to `~/cowrie-logs` on the VM (01-12-2026)
 
 **Next (in order)**
-1. Optional tidy: move `/etc/ssh/ssh_config.d/10-port.conf` aside; remove the leftover Docker volume from the first container (`sudo docker volume ls`, then remove it by name).
-2. Week 1, Session 5: more `jq` statistics (top usernames and passwords, commands per session, connections per source address), copy the log to my own computer before any snapshot rollback, and finish this write-up.
+1. Optional tidy: move `/etc/ssh/ssh_config.d/10-port.conf` aside; remove the leftover Docker volume from the first container (`sudo docker volume ls`, then remove it by name; it holds only an empty log, and `docker volume rm` refuses a volume that is in use).
+2. Week 1, Session 5, what is left: copy the log folder to my own computer before any snapshot rollback. The `jq` statistics are done (01-12-2026).
 3. Week 2: my own Python honeypot (SSH and HTTP), logging in the same JSON style as Cowrie.
 4. Week 3: detection rule (it should fire on a `hydra` run and not on a single typo), charts, MITRE ATT&CK mapping, attack day with a packet capture, and the final write-up.
 
@@ -279,7 +290,7 @@ What the log showed:
 ## 10. Rollback
 
 - Revert VM 101 to `cowrie-running` (Cowrie working) or `clean-base` (hardened, no Cowrie), or delete the VM.
-- Rolling back VM 101 also reverts the Docker log volume, so copy `cowrie.json` off the VM first.
+- Rolling back VM 101 also reverts the Docker log volume, so copy the whole log folder (`cowrie.json` and the dated `cowrie.json.*` files) off the VM first.
 - Remove Cowrie only: `sudo docker rm -f cowrie`. Copy the log out first. Add `-v` to also delete its volumes (this deletes the logs).
 - Remove the isolated bridge: delete `vmbr1` under System -> Network and apply the configuration.
 

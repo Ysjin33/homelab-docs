@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 01-12-2026 | Counted the Cowrie log with jq: 8 failed logins, all from Kali (two manual, six from hydra), 15 connections in total, one fake-shell session with 7 commands. Found that Cowrie rotates its log every day at midnight UTC, so one file is only one day; copied the whole log folder. Problems met: the earlier tests were in a dated file, and scp from the Mac timed out because the Mac was off the home network |
 | 30-11-2026 | Updated the honeypot page, README and Proxmox page for Session 4: steps, results, snapshots and four new problems |
 | 30-11-2026 | Ran nmap, hydra and a fake-shell session from Kali and read the evidence with jq. Cowrie logs the real source address (10.10.10.20); hydra's six failures arrived within about a second; nmap leaves a connection with no client-version event. Problems met: nmap needs -n on a network with no DNS, a shortened docker cp path, and a console typo that broke a jq command |
 | 30-11-2026 | Installed Kali (VM 102), moved it to vmbr1 only with a static address and no gateway, and proved isolation (the honeypot answers, a home-LAN address does not). Took snapshots clean-isolated (Kali) and pre-attack-tests (VM 101). Problem met: ssh said "Network is unreachable" until the interface had an address |
