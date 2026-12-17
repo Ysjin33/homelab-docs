@@ -42,3 +42,4 @@ The honeypot lab (see [03-honeypot.md](03-honeypot.md)):
 - [Reset a user's password](runbooks/reset-user-password.md)
 - [Unlock an account](runbooks/unlock-account.md)
 - [Add a user to a group](runbooks/add-user-to-group.md)
+- [Reach the lab from outside home](runbooks/remote-access.md)

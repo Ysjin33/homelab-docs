@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 18-12-2026 | Tested remote access to the Proxmox web UI from my phone on mobile data, disabled key expiry on the host and wrote a remote access runbook |
 | 17-12-2026 | Ran the final attack on the honeypot lab with a packet capture: the detection rule raised one alert for each of the two hydra runs and none for two HTTP form posts. Added the chart, a Wireshark screenshot and the Week 2 and 3 write-up to the honeypot page |
 | 15-12-2026 | Added the brute-force detection rule (5 failed logins from one address in 60 seconds), a chart and a MITRE ATT&CK mapping |
 | 11-12-2026 | Wrote a parser that reads the Cowrie and honeypot logs together and checked its counts against jq |
