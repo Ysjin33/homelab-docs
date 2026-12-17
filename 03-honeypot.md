@@ -4,7 +4,7 @@
 
 ## 1. Goal
 
-I'm building an isolated honeypot network in the Proxmox lab, attacking it from my own Kali VM, and detecting and reporting on what it records. The plan is three weeks: Week 1 builds the lab and runs Cowrie, Week 2 builds my own honeypot in Python, Week 3 adds detection, analysis and a report.
+I'm building an isolated honeypot network in the Proxmox lab, attacking it from my own Kali VM, and detecting and reporting on what it records. I built it in three stages: Week 1 builds the lab and runs Cowrie, Week 2 builds my own honeypot in Python, Week 3 adds detection, analysis and a report.
 
 **What is a honeypot?** A decoy computer that looks like a real target but has no real use. Nothing legitimate should ever connect to it, so every connection is suspicious, and everything an attacker tries gets logged. Security teams use honeypots to learn attacker addresses, passwords and commands.
 
@@ -384,7 +384,6 @@ I found the whole process intriguing, and it made me realise how much I still ha
 - [x] Isolation proved (home-LAN ping fails, honeypot ping works), snapshot `pre-attack-tests`
 - [x] Source address check, `nmap` scan, `hydra` run and fake-shell session done and read back from the log (30-11-2026)
 - [x] Failed logins, commands and connections counted with `jq` across all log files; log folder copied to `~/cowrie-logs` on the VM (01-12-2026)
-
 - [x] Log folder copied to my own computer (01-12-2026)
 - [x] Week 2: SSH and HTTP honeypots built, deployed as services and compared with Cowrie (10-12-2026)
 - [x] Week 3: parser, detection rule, chart and ATT&CK mapping (15-12-2026)
