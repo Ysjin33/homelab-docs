@@ -58,9 +58,13 @@ I run Proxmox VE as a home hypervisor so I can build and break virtual machines 
 
 | VM ID | Name | OS | Role | IP | Doc |
 |---|---|---|---|---|---|
-| 100 | DC01 | Windows Server | AD DS + DNS (lab.local) | ... | [02-ad-dc01.md](02-ad-dc01.md) |
+| 100 | DC01 | Windows Server 2022 Standard Evaluation | AD DS + DNS (lab.local) | 192.168.0.10 | [02-ad-dc01.md](02-ad-dc01.md) |
 | 101 | honeypot | Ubuntu Server 24.04.3 LTS | Honeypot lab (Cowrie + Python honeypots) | DHCP (admin NIC) | [03-honeypot.md](03-honeypot.md) |
 | 102 | kali | Kali Linux (amd64) | Attacker VM for the honeypot lab (isolated on vmbr1, no gateway) | 10.10.10.20 on vmbr1 (static) | [03-honeypot.md](03-honeypot.md) |
+
+**Start at boot:** on for VM 100 (DC01), off for VM 101 and 102. I tested it on 18-12-2026 by rebooting John: DC01 started by itself.
+
+**Remote access:** IPv4 and IPv6 forwarding are enabled on John so it can pass traffic from my private VPN to the home LAN. See the [remote access runbook](runbooks/remote-access.md).
 
 ## 8. Snapshots and backups
 
@@ -88,3 +92,4 @@ No scheduled backups yet.
 | 26-11-2026 | Added VM 102 (kali) to the VM table |
 | 30-11-2026 | Recorded snapshots pre-attack-tests (VM 101) and clean-isolated (VM 102); updated the VM 102 row and the vmbr1 row |
 | 17-12-2026 | Recorded VM 101 snapshots minipot-running and pre-final-run |
+| 18-12-2026 | Filled in the DC01 row; recorded start at boot, the reboot test and IP forwarding |

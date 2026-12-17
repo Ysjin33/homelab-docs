@@ -2,6 +2,9 @@
 
 | Date | Change |
 |---|---|
+| 18-12-2026 | Set DC01 to start at boot and rebooted John to check the lab comes back by itself |
+| 18-12-2026 | Advertised the home LAN to my private VPN and set up SSH on DC01; updated the remote access runbook |
+| 18-12-2026 | Fixed DC01's IP address (192.168.1.10 to 192.168.0.10) and re-registered its DNS records |
 | 18-12-2026 | Tested remote access to the Proxmox web UI from my phone on mobile data, disabled key expiry on the host and wrote a remote access runbook |
 | 17-12-2026 | Ran the final attack on the honeypot lab with a packet capture: the detection rule raised one alert for each of the two hydra runs and none for two HTTP form posts. Added the chart, a Wireshark screenshot and the Week 2 and 3 write-up to the honeypot page |
 | 15-12-2026 | Added the brute-force detection rule (5 failed logins from one address in 60 seconds), a chart and a MITRE ATT&CK mapping |

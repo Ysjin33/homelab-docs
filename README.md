@@ -33,7 +33,7 @@ The honeypot lab (see [03-honeypot.md](03-honeypot.md)):
 |---|---|---|
 | Router | Gateway | 192.168.0.1 |
 | John | Proxmox host | 192.168.0.50 |
-| DC01 | Domain controller | 192.168.0.x |
+| DC01 | Domain controller | 192.168.0.10 |
 | honeypot | Honeypot VM admin NIC (DHCP) | assigned by DHCP, not recorded here |
 | honeypot (trap) | Honeypot VM trap NIC on isolated vmbr1 | 10.10.10.10 |
 | kali | Attacker VM on isolated vmbr1 only (static address, no gateway) | 10.10.10.20 |
