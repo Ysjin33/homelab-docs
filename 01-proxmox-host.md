@@ -71,6 +71,8 @@ I run Proxmox VE as a home hypervisor so I can build and break virtual machines 
 | 101 honeypot | clean-base | 20-11-2026 | Hardened base: updated, firewall on, SSH on 22222, Docker installed, trap NIC added (no RAM) |
 | 101 honeypot | cowrie-running | 25-11-2026 | Cowrie honeypot running in Docker on the trap NIC and logging |
 | 101 honeypot | pre-attack-tests | 30-11-2026 | Before the first attacks from Kali, Cowrie running (no RAM) |
+| 101 honeypot | minipot-running | 09-12-2026 | My SSH and HTTP honeypots running as services |
+| 101 honeypot | pre-final-run | 17-12-2026 | Before the final attack run (no RAM) |
 | 102 kali | clean-isolated | 30-11-2026 | Kali installed and updated, moved to vmbr1 only with a static address (no RAM) |
 
 No scheduled backups yet.
@@ -85,3 +87,4 @@ No scheduled backups yet.
 | 25-11-2026 | Recorded VM 101 snapshot cowrie-running |
 | 26-11-2026 | Added VM 102 (kali) to the VM table |
 | 30-11-2026 | Recorded snapshots pre-attack-tests (VM 101) and clean-isolated (VM 102); updated the VM 102 row and the vmbr1 row |
+| 17-12-2026 | Recorded VM 101 snapshots minipot-running and pre-final-run |

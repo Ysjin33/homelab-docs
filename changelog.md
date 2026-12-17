@@ -2,6 +2,12 @@
 
 | Date | Change |
 |---|---|
+| 17-12-2026 | Ran the final attack on the honeypot lab with a packet capture: the detection rule raised one alert for each of the two hydra runs and none for two HTTP form posts. Added the chart, a Wireshark screenshot and the Week 2 and 3 write-up to the honeypot page |
+| 15-12-2026 | Added the brute-force detection rule (5 failed logins from one address in 60 seconds), a chart and a MITRE ATT&CK mapping |
+| 11-12-2026 | Wrote a parser that reads the Cowrie and honeypot logs together and checked its counts against jq |
+| 10-12-2026 | Attacked my honeypots and Cowrie with the same tools and compared what each one logged |
+| 09-12-2026 | Deployed my SSH and HTTP honeypots to VM 101 as systemd services, allowed them through ufw on the trap card only, and took snapshot minipot-running |
+| 02-12-2026 | Started my own Python honeypot: a JSON logger, a TCP listener and an SSH pot that records credentials |
 | 01-12-2026 | Counted the Cowrie log with jq: 8 failed logins, all from Kali (two manual, six from hydra), 15 connections in total, one fake-shell session with 7 commands. Found that Cowrie rotates its log every day at midnight UTC, so one file is only one day; copied the whole log folder. Problems met: the earlier tests were in a dated file, and scp from the Mac timed out because the Mac was off the home network |
 | 30-11-2026 | Updated the honeypot page, README and Proxmox page for Session 4: steps, results, snapshots and four new problems |
 | 30-11-2026 | Ran nmap, hydra and a fake-shell session from Kali and read the evidence with jq. Cowrie logs the real source address (10.10.10.20); hydra's six failures arrived within about a second; nmap leaves a connection with no client-version event. Problems met: nmap needs -n on a network with no DNS, a shortened docker cp path, and a console typo that broke a jq command |

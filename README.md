@@ -9,7 +9,7 @@ A Proxmox-based lab for learning Windows Server, Active Directory and Cybersecur
 |---|---|---|
 | [Proxmox host](01-proxmox-host.md) | Hypervisor running the lab | Done |
 | [DC01](02-ad-dc01.md) | Domain controller (AD DS + DNS) for lab.local | Done |
-| [Honeypot lab](03-honeypot.md) | Isolated honeypot network: Cowrie plus my own Python honeypots | In progress (Week 1 of 3 nearly done: Cowrie running, Kali attacker VM isolated, first attacks logged) |
+| [Honeypot lab](03-honeypot.md) | Isolated honeypot network: Cowrie plus my own Python honeypots | Done (Cowrie, my own SSH and HTTP honeypots, a brute-force detection rule and a packet capture of the final attack run) |
 
 ## Network diagram
 
@@ -22,7 +22,7 @@ The honeypot lab (see [03-honeypot.md](03-honeypot.md)):
    ├─ DC01 (vmbr0)                               │
    ├─ VM 101 "honeypot"                          │
    │     ├─ ens18 (vmbr0)  admin NIC ────────────┘
-   │     └─ ens19 (vmbr1)  trap NIC 10.10.10.10  <- Cowrie listens here on port 22
+   │     └─ ens19 (vmbr1)  trap NIC 10.10.10.10  <- Cowrie on 22, my honeypots on 2223 and 8080
    └─ VM 102 "kali"
          └─ vmbr1 only, 10.10.10.20
  vmbr1 = isolated bridge: no physical port and no address on the host

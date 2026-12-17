@@ -1,6 +1,6 @@
 # Honeypot Lab
 
-> **Status (01-12-2026): Week 1 of 3, Sessions 1 to 5 done except copying the log to my own computer.** The isolated network, the honeypot VM and Cowrie are built, the Kali attacker VM is installed and isolated, and I've run my first port scan, password-guessing run and fake-shell session against the honeypot and read the evidence back from the log. Still to do: copy the log folder to my own computer, my own Python honeypot, a detection rule and the final report. See [section 8](#8-where-this-project-stands-and-whats-next).
+> **Status (17-12-2026): all three weeks built and tested.** The isolated network, Cowrie, the Kali attacker VM, my own SSH and HTTP honeypots, the log parser, the detection rule and the final attack run with a packet capture are done. See [section 8](#8-where-this-project-stands-and-whats-next).
 
 ## 1. Goal
 
@@ -19,7 +19,7 @@ I'm building an isolated honeypot network in the Proxmox lab, attacking it from 
    ├─ DC01 (vmbr0)                               │
    ├─ VM 101 "honeypot"                          │
    │     ├─ ens18 (vmbr0)  admin NIC ────────────┘
-   │     └─ ens19 (vmbr1)  trap NIC 10.10.10.10  <- Cowrie listens here on port 22 (Docker)
+   │     └─ ens19 (vmbr1)  trap NIC 10.10.10.10  <- Cowrie on port 22 (Docker), my SSH pot on 2223, my HTTP pot on 8080
    └─ VM 102 "kali"
          └─ vmbr1 only, 10.10.10.20
  vmbr1 = isolated bridge: no physical port and no address on the host,
@@ -32,6 +32,8 @@ One VM runs two different SSH servers on purpose:
 |---|---|---|---|
 | 22222 | admin NIC (`ens18`) | the real OpenSSH server | how I manage the VM |
 | 22 | trap NIC (`ens19`, `10.10.10.10`) | Cowrie, the fake one, in Docker | what attackers will find |
+| 2223 | trap NIC | my own Python SSH honeypot | records usernames and passwords, never lets anyone in |
+| 8080 | trap NIC | my own Python HTTP honeypot | fake router login page |
 
 ## 3. Environment
 
@@ -42,10 +44,11 @@ One VM runs two different SSH servers on purpose:
 | Admin NIC | ens18 on vmbr0, DHCP on the home LAN (address not recorded here; no router reservation yet) |
 | Trap NIC | ens19 on vmbr1, static 10.10.10.10/24 (`/etc/netplan/60-trap.yaml`) |
 | Real SSH | port 22222, set through an `ssh.socket` override |
-| Firewall | ufw: deny incoming, allow outgoing, allow 22222/tcp in on ens18 only |
+| Firewall | ufw: deny incoming, allow outgoing, allow 22222/tcp in on ens18, and 2223/tcp and 8080/tcp in on ens19 to 10.10.10.10 |
 | Honeypot software | Cowrie 3.1.8 (`cowrie/cowrie:latest`) in Docker, container `cowrie`, published only on `10.10.10.10:22` |
 | Installed | docker.io, qemu-guest-agent, ufw, jq, tcpdump, python3-venv |
-| Snapshots | `clean-base` (20-11-2026), `cowrie-running` (25-11-2026), `pre-attack-tests` (30-11-2026) |
+| My honeypots | Python 3.12.3 with paramiko 5.1.0, run by two systemd units (`minipot-ssh`, `minipot-http`), one JSON log `honeypot.json` |
+| Snapshots | `clean-base` (20-11-2026), `cowrie-running` (25-11-2026), `pre-attack-tests` (30-11-2026), `minipot-running` (09-12-2026), `pre-final-run` (17-12-2026) |
 | Kali VM | ID 102, `kali`, Kali Linux (amd64 installer, Xfce desktop, default tool set), 2 vCPU, 4 GB RAM, 40 GB disk on local-lvm. Installed on `vmbr0`, then moved to `vmbr1` only with a static address 10.10.10.20/24 and no default gateway. Snapshot `clean-isolated` (30-11-2026) |
 
 ## 4. Steps taken
@@ -157,6 +160,44 @@ hydra -l root -P ~/pw.txt -t 4 ssh://10.10.10.10
    `-t 4` runs four guesses in parallel (more can make SSH servers drop connections). The rejected guesses come first because `hydra` stops at the first accepted password: with only accepted ones in the list, a single failure would be logged and a brute-force rule would never trigger.
 23. **Fake-shell session, on Kali.** `ssh root@10.10.10.10` with a made-up password Cowrie accepts, then `whoami`, `uname -a`, `cat /etc/passwd`, `ls`, `pwd`, `exit` (plus one mistyped command, which was logged like the rest). Then I copied the log out again and read it with the queries in section 5.
 
+### Week 2 (02-12-2026 to 10-12-2026): my own honeypot in Python
+
+These are "low interaction" honeypots: they fake just enough of a service to record what an attacker tries. I wrote and tested them on my own computer first, then copied them to VM 101. The code is kept in a separate repository.
+
+24. **Log format.** Both honeypots write one JSON object per line, copying Cowrie's field names: `timestamp` (UTC), `eventid` (`mypot.<thing>`), `session`, `src_ip`, `src_port`, `dst_port`, plus fields for the event. This lets one script read all the logs. A lock around the file write stops two threads mixing their lines.
+25. **SSH honeypot (paramiko).** The server offers password login only and refuses every attempt, logging the username and password. It announces `SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13`, which matches the real VM. Its host key is generated once and saved, so clients don't see it change. A connection that never sends a client version string is typical of a scanner.
+26. **HTTP honeypot (standard library).** `ThreadingHTTPServer` serves a fake router login page and answers every form submission with "Invalid credentials". It records the path, User-Agent, username and password. Everything the client sends is treated as hostile: `Content-Length` is checked and capped at 4096 bytes, bytes that aren't valid text are replaced, and input is never echoed into the page.
+27. **Firewall.** Unlike Docker's published ports, these are ordinary processes, so ufw blocks them until allowed, on the trap card only:
+```bash
+sudo ufw allow in on ens19 to 10.10.10.10 port 2223 proto tcp
+sudo ufw allow in on ens19 to 10.10.10.10 port 8080 proto tcp
+```
+28. **Run as services.** One systemd unit per honeypot so they start at boot (the HTTP unit differs only in script and port):
+```ini
+[Unit]
+Description=Mini honeypot (SSH on 2223)
+After=network.target
+
+[Service]
+User=<user>
+WorkingDirectory=/home/<user>/minipot
+ExecStart=/home/<user>/minipot/.venv/bin/python honeypot/ssh_pot.py 10.10.10.10 2223
+Restart=on-failure
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
+```
+   Checked with `sudo ss -tlnp` (both ports on `10.10.10.10` only) and a reboot (both came back). Snapshot `minipot-running`.
+29. **Attacked both from Kali** with `nmap`, `ssh`, `curl`, `hydra` and `nc`, then compared them with Cowrie (table in section 5).
+
+### Week 3 (11-12-2026 onwards): detection and reporting
+
+30. **Log parser (11-12-2026).** A Python script reads every `cowrie.json*` file and `honeypot.json`, and counts events, connections and failed logins per source, top usernames and passwords, and commands per session. Failed logins from all three honeypots are matched by the ending `login.failed`. Broken lines are counted and skipped. I checked its numbers against `jq`.
+31. **Detection rule (15-12-2026).** Alert when one address has **5 or more failed logins within 60 seconds**. Events are sorted by time first, each address has its own sliding window, one burst gives one alert, and attempts with an empty username are ignored (see problem 22).
+32. **Chart and ATT&CK mapping (15-12-2026).** A second script draws failed logins per minute (alert minutes in red) and a table of the most tried credentials.
+33. **Attack day (17-12-2026).** Took snapshot `pre-final-run`, started `tcpdump` on the trap card, then ran a script from Kali: full `nmap` scan, `hydra` against both SSH honeypots, and `curl` requests to the HTTP honeypot, with 70-second pauses so each burst is separate. A manual fake-shell session followed. Results are in section 5.
+
 ## 5. Verification
 
 ```bash
@@ -228,6 +269,60 @@ What the log showed:
 - **Evidence handling:** Cowrie stores typed passwords in plain text, so raw logs stay out of this repo.
 
 
+### My honeypots compared with Cowrie (10-12-2026)
+
+| Behaviour | Cowrie (22) | My SSH pot (2223) | My HTTP pot (8080) |
+|---|---|---|---|
+| Accepts any login? | Some (rules in step 10) | Never | Never |
+| Records commands? | Yes | No shell | Not applicable |
+| `nmap -sV` shows | `OpenSSH 9.2p1 Debian` | `OpenSSH 9.6p1 Ubuntu` | `Apache httpd 2.4.58` |
+| What the scan leaves in the log | one connect | connect, then an error, no client version | a burst of GETs and a POST to `/sdk` |
+| `hydra`, same 7 words | 6 failed, 1 success | 7 failed | not tested |
+| `nc -z` (connect and close) | connect and close logged | connect and error logged | **nothing logged** |
+
+### Detection rule results (logs up to 10-12-2026)
+
+| Test | Result |
+|---|---|
+| The two `hydra` runs | one alert each |
+| My two mistyped logins, 9 seconds apart | no alert |
+| Made-up data: a user mistyping 3 times, then 3 more 30 s later | alert (**false positive**) |
+| Made-up data: one guess every 20 s | no alert (**false negative**) |
+
+Guesses spread over many source addresses would also get past it.
+
+### MITRE ATT&CK mapping
+
+| Observed | Technique |
+|---|---|
+| `nmap` scan | T1595 Active Scanning (T1046 Network Service Discovery if the scanner is already inside) |
+| `hydra` password list | T1110.001 Brute Force: Password Guessing |
+| Accepted login in Cowrie | T1078 Valid Accounts |
+| Commands in the fake shell | T1059.004 Unix Shell |
+| `whoami` | T1033 System Owner/User Discovery |
+| `uname -a` | T1082 System Information Discovery |
+| `cat /etc/passwd` | T1087.001 Account Discovery: Local Account |
+
+### Attack day results (17-12-2026)
+
+Run between 13:11 and 13:17 Melbourne time.
+
+| Activity | What was recorded | Alert? |
+|---|---|---|
+| `nmap -n -sV -p- -T4` | all 65,535 ports probed, only 22, 2223 and 8080 answered | no (its `/sdk` POST has an empty username, so it is ignored) |
+| `hydra` against Cowrie | 6 failures, then 1 success | yes, 13:14:03 |
+| `hydra` against my SSH pot | 7 failures, no success | yes, 13:15:14 |
+| Two `curl` form posts to my HTTP pot | 2 failures | no, under the threshold of 5 |
+| Manual login to Cowrie | 1 success and 7 commands | no |
+
+The rule raised exactly two new alerts, one per `hydra` run (four across all the logs). The 70-second pauses kept the two runs from merging into one burst.
+
+The capture (131,744 packets) shows the scan as half-open connections (SYN, SYN-ACK, then reset), and the HTTP form posts with username and password readable in plain text.
+
+![Failed logins per minute, alert minutes in red](screenshots/03-failed-logins-per-minute.png)
+
+![The HTTP form post in Wireshark](screenshots/03-http-post-wireshark.png)
+
 ## 6. Lab vs production
 
 - This is a home lab with no internet exposure. In production I'd use key-only logins, rate limiting and a management network separate from the honeypot.
@@ -236,6 +331,9 @@ What the log showed:
 - Real internet exposure would bring real attackers, so it would need stricter isolation, monitoring and a legal check.
 - Skilled attackers can recognise honeypots, for example by their behaviour or default settings. Cowrie's stock fake system (the hostname `svr04` and a user called `phil`) is one example. Changing it is a stretch goal.
 - `nmap` also reported the network card's vendor, which identifies the machine as a Proxmox VM to anyone on the same network segment. The fake Debian banner and shell sit on a machine that really runs Ubuntu, which is another detail that would not hold up under close inspection.
+- My HTTP honeypot can be spotted too: a malformed request gets Python's default error page, and neither that nor an empty connection is logged.
+- A fixed threshold is easy to stay under. Production detection would add longer windows and count by target account as well as by source.
+- My honeypot log has no rotation or size limit.
 
 ## 7. Problems met
 
@@ -260,6 +358,19 @@ What the log showed:
 | 17 | `jq` printed "unexpected end of file" | A closing `]` was lost when typing the command into the Proxmox console | Use expressions without brackets (join fields with `+`), and check a failing command for missing characters first |
 | 18 | A `jq` count on `cowrie.json` showed nothing from my 25 and 26 Nov tests: the earliest event was 30-11-2026 | Cowrie starts a new `cowrie.json` every day at midnight UTC and renames the old one `cowrie.json.YYYY-MM-DD`. My `docker cp` copied only the current file; the earlier tests were in `cowrie.json.2026-11-25` | Listed the log folder on the host (`sudo sh -c 'ls -l /var/lib/docker/volumes/*/_data/log/cowrie/'`), then copied the whole folder and read `cowrie.json*` (step 11) |
 | 19 | `scp` from my Mac to the VM: `connect to host ... port 22222: Operation timed out` | The Mac was not on the home network (`ipconfig getifaddr en0` gave a public address, not a home-LAN one), so the VM's home-LAN address was out of reach. A timeout means packets are dropped, not that the VM is down | Did the `jq` work on the VM and left the copy to my Mac for when I'm home |
+| 20 | Early drafts of my scripts failed silently: a wrong field name (`event_type` for `eventid`), `init__` for `__init__`, accepting logins without logging them, and a script with no `main()` call that exited without output | Python raised no error in any of these cases | Ran every script and checked the output and log, not just that it started |
+| 21 | The HTTP pot broke on a non-numeric or negative `Content-Length` and on bytes that aren't valid UTF-8 | It trusted values the client controls | Validate and cap the length, decode with replacement, set a socket timeout |
+| 22 | A plain `nmap -sV` counted as a failed login | An nmap script sends a POST to `/sdk`, and the pot logs every POST as a login attempt | The detection rule ignores attempts with an empty username |
+| 23 | My honeypots needed firewall rules although Cowrie had not | Docker's published ports bypass ufw; ordinary processes don't | Allow ports 2223 and 8080 on the trap card only (step 27) |
+| 24 | Pasting into the Proxmox console didn't work, and a `sudo` password prompt swallowed a pasted line | The web console has no paste; `sudo` reads the next line as the password | Use SSH for longer commands and run `sudo -v` first |
+
+### What I learned
+
+I learned the fundamentals of how honeypots work, both by running an existing one (Cowrie) and by building a very basic one of my own from scratch.
+
+I also got practice reading and filtering traffic in Wireshark, which I hadn't really used since first year of university.
+
+I found the whole process intriguing, and it made me realise how much I still have to learn.
 
 ## 8. Where this project stands and what's next
 
@@ -274,11 +385,14 @@ What the log showed:
 - [x] Source address check, `nmap` scan, `hydra` run and fake-shell session done and read back from the log (30-11-2026)
 - [x] Failed logins, commands and connections counted with `jq` across all log files; log folder copied to `~/cowrie-logs` on the VM (01-12-2026)
 
+- [x] Log folder copied to my own computer (01-12-2026)
+- [x] Week 2: SSH and HTTP honeypots built, deployed as services and compared with Cowrie (10-12-2026)
+- [x] Week 3: parser, detection rule, chart and ATT&CK mapping (15-12-2026)
+- [x] Attack day with packet capture (17-12-2026)
+
 **Next (in order)**
-1. Optional tidy: move `/etc/ssh/ssh_config.d/10-port.conf` aside; remove the leftover Docker volume from the first container (`sudo docker volume ls`, then remove it by name; it holds only an empty log, and `docker volume rm` refuses a volume that is in use).
-2. Week 1, Session 5, what is left: copy the log folder to my own computer before any snapshot rollback. The `jq` statistics are done (01-12-2026).
-3. Week 2: my own Python honeypot (SSH and HTTP), logging in the same JSON style as Cowrie.
-4. Week 3: detection rule (it should fire on a `hydra` run and not on a single typo), charts, MITRE ATT&CK mapping, attack day with a packet capture, and the final write-up.
+1. Optional tidy: apply pending updates and restart the VM, move `/etc/ssh/ssh_config.d/10-port.conf` aside, remove the leftover Docker volume.
+2. Possible stretch goals: a fake shell for my SSH pot, log empty HTTP connections, edit Cowrie's fake system.
 
 ## 9. Safety rules for this lab
 
@@ -291,6 +405,7 @@ What the log showed:
 
 - Revert VM 101 to `cowrie-running` (Cowrie working) or `clean-base` (hardened, no Cowrie), or delete the VM.
 - Rolling back VM 101 also reverts the Docker log volume, so copy the whole log folder (`cowrie.json` and the dated `cowrie.json.*` files) off the VM first.
+- Remove my honeypots: `sudo systemctl disable --now minipot-ssh minipot-http`, delete their unit files, and delete the two ufw rules.
 - Remove Cowrie only: `sudo docker rm -f cowrie`. Copy the log out first. Add `-v` to also delete its volumes (this deletes the logs).
 - Remove the isolated bridge: delete `vmbr1` under System -> Network and apply the configuration.
 
